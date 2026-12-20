@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HamStation Map</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/vendor/leaflet.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">◉</span> HamStation Map <span id="station" class="muted"></span></div>
+  <nav id="tabs">
+    <button data-tab="grids">Grids</button>
+    <button data-tab="dxcc">DXCC</button>
+    <button data-tab="counties">Counties</button>
+    <button data-tab="states">States</button>
+    <button data-tab="qsos">QSO Map</button>
+    <button data-tab="wanted">Most Wanted</button>
+    <button data-tab="awards">Awards</button>
+  </nav>
+  <div class="right"><input id="search" placeholder="Find grid, country, county…" autocomplete="off"><span id="live" class="muted"></span></div>
+</header>
+
+<div id="filters">
+  <label>Band <select id="f-band"></select></label>
+  <label>Mode <select id="f-mode"></select></label>
+  <span class="group" title="Which confirmations count as confirmed">Confirmed by
+    <label class="chip"><input type="checkbox" id="c-lotw" checked>LoTW</label>
+    <label class="chip"><input type="checkbox" id="c-qrz" checked>QRZ</label>
+    <label class="chip"><input type="checkbox" id="c-card" checked>Card</label>
+    <label class="chip"><input type="checkbox" id="c-eqsl">eQSL</label>
+  </span>
+  <label>From <input type="date" id="f-from"></label>
+  <label>To <input type="date" id="f-to"></label>
+  <span class="group">Show
+    <label class="chip conf"><input type="checkbox" id="s-conf" checked>Confirmed</label>
+    <label class="chip work"><input type="checkbox" id="s-work" checked>Worked</label>
+    <label class="chip need"><input type="checkbox" id="s-need" checked>Not worked</label>
+  </span>
+  <label class="chip"><input type="checkbox" id="f-base">Street map</label>
+  <button id="f-reset" class="link">reset</button>
+</div>
+
+<main>
+  <div id="mapwrap"><div id="map"></div><div id="legend"></div></div>
+  <aside id="side"></aside>
+  <section id="panel" hidden></section>
+</main>
+<div id="toast" hidden></div>
+
+<script src="/static/vendor/leaflet.js"></script>
+<script src="/static/vendor/topojson-client.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
