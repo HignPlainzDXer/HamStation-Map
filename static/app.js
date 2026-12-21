@@ -77,7 +77,7 @@ const F = {
     const v = (id) => $(id).value;
     return { band: v("#f-band"), mode: v("#f-mode"), from: v("#f-from").replace(/-/g, ""), to: v("#f-to").replace(/-/g, ""),
       lotw: $("#c-lotw").checked, qrz: $("#c-qrz").checked, card: $("#c-card").checked, eqsl: $("#c-eqsl").checked,
-      sc: $("#s-conf").checked, sw: $("#s-work").checked, sn: $("#s-need").checked, base: $("#f-base").checked };
+      sc: $("#s-conf").checked, sw: $("#s-work").checked, sn: $("#s-need").checked, base: $("#f-base").value };
   },
   save() { localStorage.setItem("hsmap.filters", JSON.stringify(F.get())); },
   load() {
@@ -85,8 +85,9 @@ const F = {
     try { f = JSON.parse(localStorage.getItem("hsmap.filters") || "{}"); } catch { /* defaults */ }
     for (const [k, id] of Object.entries({ band: "#f-band", mode: "#f-mode", from: "#f-from", to: "#f-to" }))
       if (f[k] != null) $(id).value = k === "from" || k === "to" ? fmtDate(f[k]) : f[k];
-    for (const [k, id] of Object.entries({ lotw: "#c-lotw", qrz: "#c-qrz", card: "#c-card", eqsl: "#c-eqsl", sc: "#s-conf", sw: "#s-work", sn: "#s-need", base: "#f-base" }))
+    for (const [k, id] of Object.entries({ lotw: "#c-lotw", qrz: "#c-qrz", card: "#c-card", eqsl: "#c-eqsl", sc: "#s-conf", sw: "#s-work", sn: "#s-need" }))
       if (f[k] != null) $(id).checked = f[k];
+    if (f.base != null) $("#f-base").value = f.base === true ? "dark" : f.base || "";   // older saves: true/false
   },
 };
 let FV = {};                    // current filter values
@@ -140,13 +141,23 @@ const map = L.map("map", { preferCanvas: true, worldCopyJump: true, minZoom: 2, 
 map.createPane("land").style.zIndex = 250;      // plain land under the grid squares (tilePane 200, grids 300)
 map.createPane("grids").style.zIndex = 300;
 const canvas = L.canvas({ padding: 0.3 }), landCanvas = L.canvas({ padding: 0.3, pane: "land" });
-const streets = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>', subdomains: "abcd" });
+map.createPane("labels").style.zIndex = 450;   // place names above the colored outlines
+map.getPane("labels").style.pointerEvents = "none";
+// tiles come through our own server (no API key; areas seen once still show offline)
+const ESRI = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a>';
+const tiles = (style, o) => L.tileLayer(`/tiles/${style}/{z}/{x}/{y}`, o);
+const BASES = {
+  dark: [tiles("dark", { maxNativeZoom: 16, attribution: ESRI + " &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" }),
+         tiles("darklabels", { maxNativeZoom: 16, pane: "labels" })],
+  osm: [tiles("osm", { maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' })],
+  satellite: [tiles("satellite", { maxNativeZoom: 19, attribution: ESRI + " &mdash; Esri, Maxar, Earthstar Geographics" }),
+              tiles("places", { maxNativeZoom: 19, pane: "labels" })],
+};
 let landLayer = null;
 function setBase() {
   const want = F.get().base;
-  if (want) { streets.addTo(map); landLayer && map.removeLayer(landLayer); }
-  else { map.removeLayer(streets); }
+  for (const [k, ls] of Object.entries(BASES)) for (const l of ls) k === want ? l.addTo(map) : map.removeLayer(l);
+  if (want && landLayer) map.removeLayer(landLayer);
 }
 map.on("moveend", () => {
   const c = map.getCenter();
@@ -236,7 +247,9 @@ function drawGridTile(ctx, coords, sz) {
   const lat0 = Math.max(-90, Math.floor(se.lat)), lat1 = Math.min(90, nw.lat);
   const sqW = px(0, 2).x - px(0, 0).x;
   const home = grid4(S.station.grid || "");
-  const fill = { c: "rgba(34,197,94,.78)", w: "rgba(245,158,11,.85)", n: "rgba(239,68,68,.32)" };
+  const fill = F.get().base   // lighter over a street map so the roads show through
+    ? { c: "rgba(34,197,94,.38)", w: "rgba(245,158,11,.5)", n: "rgba(239,68,68,.2)" }
+    : { c: "rgba(34,197,94,.78)", w: "rgba(245,158,11,.85)", n: "rgba(239,68,68,.32)" };
   ctx.font = `${sqW > 60 ? 12 : 10}px Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (let lon = lon0; lon < lon1; lon += 2) {
     for (let lat = lat0; lat < lat1; lat++) {
@@ -302,9 +315,12 @@ Tabs.grids = {
 };
 
 // ---------- DXCC ----------
-const styleFor = (st, { weight = 0.6, edge = "#0d1117", dim = "#1d2735" } = {}) => (shown(st)
-  ? { fillColor: COL[st], fillOpacity: st === "n" ? 0.35 : 0.7, color: edge, weight, renderer: canvas }
-  : { fillColor: dim, fillOpacity: 1, color: edge, weight, renderer: canvas });
+const styleFor = (st, { weight = 0.6, edge = "#0d1117", dim = "#1d2735" } = {}) => {
+  const base = !!F.get().base;   // over a street map: see-through, so the roads show
+  return shown(st)
+    ? { fillColor: COL[st], fillOpacity: (st === "n" ? 0.35 : 0.7) * (base ? 0.55 : 1), color: edge, weight, renderer: canvas }
+    : { fillColor: dim, fillOpacity: base ? 0 : 1, color: edge, weight, renderer: canvas };
+};
 Tabs.dxcc = {
   group: null, byNum: new Map(),
   enter() {
@@ -703,7 +719,8 @@ document.addEventListener("click", (ev) => {
   else if (t.id === "f-reset") {
     localStorage.removeItem("hsmap.filters");
     for (const id of ["#f-band", "#f-mode", "#f-from", "#f-to"]) $(id).value = "";
-    for (const [id, v] of Object.entries({ "#c-lotw": 1, "#c-qrz": 1, "#c-card": 1, "#c-eqsl": 0, "#s-conf": 1, "#s-work": 1, "#s-need": 1, "#f-base": 0 })) $(id).checked = !!v;
+    for (const [id, v] of Object.entries({ "#c-lotw": 1, "#c-qrz": 1, "#c-card": 1, "#c-eqsl": 0, "#s-conf": 1, "#s-work": 1, "#s-need": 1 })) $(id).checked = !!v;
+    $("#f-base").value = "";
     changed();
   }
 });

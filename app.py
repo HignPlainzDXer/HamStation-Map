@@ -24,7 +24,7 @@ from pathlib import Path
 import httpx
 import uvicorn
 from fastapi import Body, FastAPI
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 HERE = Path(__file__).resolve().parent
@@ -272,6 +272,43 @@ def tune(body: dict = Body(...)):
         return {"ok": r.status_code == 200}
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}
+
+
+# Street-map tiles, fetched by this server and kept in data/tiles: no API key, and any area you
+# have looked at once still shows with no internet. ({z}/{y}/{x} for Esri, {z}/{x}/{y} for OSM.)
+ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/"
+TILES = {
+    "dark": (ESRI + "Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", "jpg", 16),
+    "darklabels": (ESRI + "Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", "png", 16),
+    "osm": ("https://tile.openstreetmap.org/{z}/{x}/{y}.png", "png", 19),
+    "satellite": (ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}", "jpg", 19),
+    "places": (ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", "png", 19),
+}
+TILE_AGE = 30 * 86400
+TILE_UA = {"User-Agent": "HamStationMap/1.0 (ham radio logbook map; personal use)"}
+_tile_client = httpx.Client(headers=TILE_UA, timeout=10, follow_redirects=True)
+
+
+@app.get("/tiles/{style}/{z}/{x}/{y}")
+def tile(style: str, z: int, x: int, y: int):
+    if style not in TILES or not 0 <= z <= TILES[style][2] or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
+        return Response(status_code=404)
+    url, ext, _ = TILES[style]
+    path = DATA / "tiles" / style / str(z) / str(x) / f"{y}.{ext}"
+    media = "image/png" if ext == "png" else "image/jpeg"
+    cached = path.exists()
+    if not cached or time.time() - path.stat().st_mtime > TILE_AGE:
+        try:
+            r = _tile_client.get(url.format(z=z, x=x, y=y))
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(r.content)
+                cached = True
+        except Exception:  # noqa: BLE001  (offline: use the old copy if there is one)
+            pass
+    if not cached:
+        return Response(status_code=404)
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "max-age=86400"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

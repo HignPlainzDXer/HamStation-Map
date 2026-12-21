@@ -27,7 +27,9 @@ Double-click **`Start HamStation Map.bat`** to open it in its own window, or
 - **Confirmed by:** which confirmations count. LoTW, QRZ and paper cards are on by default; eQSL is off. ARRL awards accept only LoTW and cards, so turn QRZ off to see your ARRL standing.
 - **From / To** dates.
 - **Show:** hide any of confirmed / worked / not worked. For example, show only "not worked" to see the holes.
-- **Street map:** an online street basemap. Without it the app works offline.
+- **Map:** what shows under the colors: Plain (offline), Dark streets (Esri), Streets (OpenStreetMap)
+  or Satellite (Esri). No API key is needed. The app's server fetches the tiles and keeps a copy
+  in `data/tiles`, so any area you've looked at once still shows without internet.
 - **Search box:** type a grid (`EN34`), a prefix or country (`VP8`, `Japan`), a state (`IA`), or a county (`MO, Jackson`).
 
 ## Where the data comes from

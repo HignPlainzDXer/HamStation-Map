@@ -38,7 +38,9 @@
     <label class="chip work"><input type="checkbox" id="s-work" checked>Worked</label>
     <label class="chip need"><input type="checkbox" id="s-need" checked>Not worked</label>
   </span>
-  <label class="chip"><input type="checkbox" id="f-base">Street map</label>
+  <label>Map <select id="f-base" title="What to show under the colors">
+    <option value="">Plain</option><option value="dark">Dark streets</option>
+    <option value="osm">Streets (OpenStreetMap)</option><option value="satellite">Satellite</option></select></label>
   <button id="f-reset" class="link">reset</button>
 </div>
 
